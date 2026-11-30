@@ -1,0 +1,24 @@
+name: npm-build
+engine: command@1
+description: "Installs the React app's packages and builds it into ready-to-serve files."
+category: Build
+inputs:
+  - name: packageManager
+    type: ENUM
+    defaultValue: npm
+    required: true
+    options: [npm, yarn, pnpm]
+    description: Package manager used by the project
+  - name: buildScript
+    type: STRING
+    defaultValue: build
+    required: true
+    description: package.json script that builds the app
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  script: |
+    {{packageManager}} install
+    {{packageManager}} run {{buildScript}}
+  timeoutSeconds: 1800
+  successExitCodes: [0]

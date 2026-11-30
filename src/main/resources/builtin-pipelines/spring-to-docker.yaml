@@ -1,0 +1,27 @@
+id: spring-to-docker
+name: "Spring Boot → Docker"
+description: Build a Spring Boot (Maven) app, write its Dockerfile, build the image, run it and check it answers
+steps:
+  - name: Build jar
+    template: maven-build
+    version: "1"
+    inputs: { skipTests: true, goals: "clean package" }
+  - name: Write .dockerignore
+    template: dockerignore
+    version: "1"
+    inputs: { java: true, node: false }
+  - name: Write Dockerfile
+    template: spring-dockerfile
+    version: "1"
+    inputs: { javaVersion: "{{vars.javaVersion}}", containerPort: "{{vars.containerPort}}" }
+  - name: Build image
+    template: docker-build
+    version: "1"
+  - name: Run container
+    template: docker-run
+    version: "1"
+    inputs: { containerPort: "{{vars.containerPort}}" }
+  - name: Check it answers
+    template: http-health-check
+    version: "1"
+    inputs: { path: /, expectedStatus: "200,401,403,404" }

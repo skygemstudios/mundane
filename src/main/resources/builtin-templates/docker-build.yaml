@@ -1,0 +1,10 @@
+name: docker-build
+engine: docker-build@1
+description: "Builds a Docker image from the project's Dockerfile."
+category: Docker
+inputs: []
+body:
+  context: "{{vars.projectDir}}"
+  dockerfile: Dockerfile
+  tag: "{{vars.appName}}:latest"
+  timeoutSeconds: 1800

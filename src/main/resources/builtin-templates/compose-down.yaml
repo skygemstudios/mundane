@@ -1,0 +1,9 @@
+name: compose-down
+engine: compose@1
+description: "Stops everything that docker-compose.yml started."
+category: Compose
+inputs: []
+body:
+  file: "{{vars.projectDir}}/docker-compose.yml"
+  action: down
+  removeVolumes: false

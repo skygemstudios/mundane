@@ -1,0 +1,26 @@
+name: java-service-stop
+engine: command@1
+description: "Stops the app that java-service-start started."
+category: Run
+inputs: []
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  timeoutSeconds: 120
+  script: |
+    PID_FILE="$PWD/.mundane/{{vars.appName}}.pid"
+    if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+      PID=$(cat "$PID_FILE")
+      echo "Stopping service (pid $PID)"
+      kill "$PID"
+      for i in $(seq 1 30); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
+      if kill -0 "$PID" 2>/dev/null; then echo "Still running - forcing"; kill -9 "$PID"; fi
+      echo "Stopped"
+    else
+      echo "Service {{vars.appName}} is not running"
+    fi
+    rm -f "$PID_FILE"
+tests:
+  - name: Nothing to stop
+    expect:
+      logContains: ["is not running"]

@@ -1,0 +1,94 @@
+name: java-service-start
+engine: command@1
+description: "Runs the built jar on this machine on your port and waits until it answers."
+category: Run
+inputs:
+  - name: port
+    type: PORT
+    defaultValue: 8080
+    required: true
+    description: Port the service listens on (passed as --server.port)
+  - name: jarPath
+    type: STRING
+    defaultValue: target/*.jar
+    required: true
+    description: Built jar, relative to the project (Gradle - build/libs/*.jar)
+  - name: profile
+    type: STRING
+    defaultValue: ""
+    required: false
+    description: Spring profile(s) to activate, e.g. dev
+  - name: javaOpts
+    type: STRING
+    defaultValue: ""
+    required: false
+    description: Extra JVM options, e.g. -Xmx512m
+  - name: startupSeconds
+    type: NUMBER
+    defaultValue: 90
+    required: true
+    description: How long to wait for the port to open
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  timeoutSeconds: 600
+  script: |
+    PORT={{port}}
+    NAME="{{vars.appName}}"
+    RUN_DIR="$PWD/.mundane"
+    PID_FILE="$RUN_DIR/$NAME.pid"
+    LOG_FILE="$RUN_DIR/$NAME.log"
+    mkdir -p "$RUN_DIR"
+
+    # stop the instance this template started last time
+    if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+      echo "Stopping previous instance (pid $(cat "$PID_FILE"))"
+      kill "$(cat "$PID_FILE")"
+      for i in $(seq 1 20); do kill -0 "$(cat "$PID_FILE")" 2>/dev/null || break; sleep 0.5; done
+    fi
+
+    JAR=$(ls {{jarPath}} 2>/dev/null | grep -v -- '-plain\.jar$' | head -n 1)
+    if [ -z "$JAR" ]; then
+      echo "No jar matches {{jarPath}} - build the project first (e.g. the maven-build template)" >&2
+      exit 1
+    fi
+
+    if (echo > "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
+      echo "Port $PORT is already in use by another process" >&2
+      exit 1
+    fi
+
+    PROFILE="{{profile}}"
+    PROFILE_ARG=""
+    if [ -n "$PROFILE" ]; then PROFILE_ARG="--spring.profiles.active=$PROFILE"; fi
+
+    echo "Starting $JAR on port $PORT"
+    nohup java {{javaOpts}} -jar "$JAR" --server.port="$PORT" $PROFILE_ARG > "$LOG_FILE" 2>&1 &
+    PID=$!
+    echo "$PID" > "$PID_FILE"
+
+    for i in $(seq 1 {{startupSeconds}}); do
+      if ! kill -0 "$PID" 2>/dev/null; then
+        echo "The application exited while starting. Last log lines:" >&2
+        tail -n 50 "$LOG_FILE" >&2
+        exit 1
+      fi
+      if (echo > "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
+        echo "Service is up on http://localhost:$PORT (pid $PID)"
+        echo "Log file: $LOG_FILE"
+        exit 0
+      fi
+      sleep 1
+    done
+
+    echo "The application did not open port $PORT within {{startupSeconds}}s. Last log lines:" >&2
+    tail -n 50 "$LOG_FILE" >&2
+    kill "$PID" 2>/dev/null || true
+    exit 1
+tests:
+  - name: Fails clearly when the project has no jar
+    inputs: { port: 18099 }
+    expect:
+      status: FAILED
+      exitCode: 1
+      logContains: ["No jar matches target/*.jar"]

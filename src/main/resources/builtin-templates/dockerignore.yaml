@@ -1,0 +1,51 @@
+name: dockerignore
+engine: file@1
+description: "Writes a .dockerignore so Docker leaves out files the image does not need."
+category: Dockerfile
+inputs:
+  - name: java
+    type: BOOLEAN
+    defaultValue: true
+    required: false
+    description: Java (Maven / Gradle) project
+  - name: node
+    type: BOOLEAN
+    defaultValue: false
+    required: false
+    description: Node (React) project
+body:
+  path: "{{vars.projectDir}}/.dockerignore"
+  format: ignore
+  overwrite: true
+  backup: true
+  content: |
+    .git
+    .gitignore
+    .idea
+    .vscode
+    *.iml
+    *.log
+    .DS_Store
+    Dockerfile.bak
+    {{#java}}
+    .mvn/wrapper/maven-wrapper.jar
+    .gradle
+    build/tmp
+    target/classes
+    target/test-classes
+    target/surefire-reports
+    {{/java}}
+    {{#node}}
+    node_modules
+    coverage
+    .env
+    .env.*
+    {{/node}}
+tests:
+  - name: Java project
+    expect:
+      fileContains: { .dockerignore: ".gradle" }
+  - name: Node project
+    inputs: { java: false, node: true }
+    expect:
+      fileContains: { .dockerignore: "node_modules" }

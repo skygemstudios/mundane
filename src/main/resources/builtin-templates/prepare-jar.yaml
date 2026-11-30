@@ -1,0 +1,43 @@
+name: prepare-jar
+engine: command@1
+description: "Finds the jar you name (a file name, a path or a pattern) and puts a copy where the Dockerfile expects it."
+category: Build
+inputs:
+  - name: jar
+    type: STRING
+    defaultValue: target/*.jar
+    required: true
+    description: "The jar to use - a name like app-1.0.jar, a path like build/libs/app.jar, a pattern like target/*.jar, or an absolute path"
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  timeoutSeconds: 120
+  script: |
+    WANTED="{{jar}}"
+    JAR=""
+    if [ -f "$WANTED" ]; then
+      JAR="$WANTED"
+    else
+      JAR=$(ls $WANTED 2>/dev/null | grep -v -- '-plain\.jar$' | grep -v '\.original$' | head -n 1)
+    fi
+    if [ -z "$JAR" ]; then
+      for DIR in target build/libs build; do
+        if [ -f "$DIR/$WANTED" ]; then JAR="$DIR/$WANTED"; break; fi
+      done
+    fi
+    if [ -z "$JAR" ] || [ ! -f "$JAR" ]; then
+      echo "The jar '$WANTED' was not found in $PWD" >&2
+      echo "Jars found in this project:" >&2
+      find . -maxdepth 4 -name '*.jar' -not -path './.mvn/*' -not -path './.mundane/*' -not -path '*/node_modules/*' 2>/dev/null | sed 's|^\./|  |' >&2
+      exit 1
+    fi
+    mkdir -p .mundane/docker
+    cp "$JAR" .mundane/docker/app.jar
+    echo "Using $JAR"
+    echo "Copied to .mundane/docker/app.jar ($(du -h .mundane/docker/app.jar | cut -f1)) - the Dockerfile copies it from there"
+tests:
+  - name: Explains when the jar is missing
+    inputs: { jar: "missing-app.jar" }
+    expect:
+      status: FAILED
+      logContains: ["The jar 'missing-app.jar' was not found"]

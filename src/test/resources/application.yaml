@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: mundane
+  jackson:
+    deserialization:
+      fail-on-null-for-primitives: false
+mundane:
+  data-dir: ${java.io.tmpdir}/mundane-test/${random.uuid}

@@ -1,0 +1,29 @@
+name: react-dockerfile
+engine: file@1
+description: "Writes a Dockerfile that serves the built React app with nginx."
+category: Dockerfile
+inputs:
+  - name: distDir
+    type: STRING
+    defaultValue: dist
+    required: true
+    description: Build output folder (Vite - dist, Create React App - build)
+body:
+  path: "{{vars.projectDir}}/Dockerfile"
+  format: dockerfile
+  overwrite: true
+  backup: true
+  content: |
+    FROM nginx:1.27-alpine
+    COPY nginx.conf /etc/nginx/conf.d/default.conf
+    COPY {{distDir}}/ /usr/share/nginx/html/
+    EXPOSE 80
+tests:
+  - name: Vite output
+    expect:
+      fileContains: { Dockerfile: "COPY dist/ /usr/share/nginx/html/" }
+      syntaxValid: true
+  - name: Create React App output
+    inputs: { distDir: build }
+    expect:
+      fileContains: { Dockerfile: "COPY build/" }

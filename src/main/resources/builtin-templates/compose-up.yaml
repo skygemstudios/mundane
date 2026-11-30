@@ -1,0 +1,10 @@
+name: compose-up
+engine: compose@1
+description: "Starts everything in docker-compose.yml and checks that it is all running."
+category: Compose
+inputs: []
+body:
+  file: "{{vars.projectDir}}/docker-compose.yml"
+  action: up
+  build: true
+  timeoutSeconds: 3600

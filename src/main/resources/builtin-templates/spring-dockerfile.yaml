@@ -1,0 +1,45 @@
+name: spring-dockerfile
+engine: file@1
+description: "Writes a Dockerfile that runs the built Spring Boot jar inside a small Java image."
+category: Dockerfile
+inputs:
+  - name: javaVersion
+    type: ENUM
+    options: ["17", "21", "25"]
+    defaultValue: "21"
+    required: true
+    description: Java version of the runtime image
+  - name: jarPath
+    type: STRING
+    defaultValue: target/*.jar
+    required: true
+    description: Built jar, relative to the project (Gradle - build/libs/*-SNAPSHOT.jar)
+  - name: containerPort
+    type: PORT
+    defaultValue: 8080
+    required: true
+    description: Port the app listens on inside the container
+body:
+  path: "{{vars.projectDir}}/Dockerfile"
+  format: dockerfile
+  overwrite: true
+  backup: true
+  content: |
+    FROM eclipse-temurin:{{javaVersion}}-jre
+    WORKDIR /app
+    RUN groupadd --system spring && useradd --system --gid spring spring
+    COPY {{jarPath}} app.jar
+    USER spring
+    EXPOSE {{containerPort}}
+    ENV JAVA_OPTS=""
+    ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+tests:
+  - name: Java 21 runtime image
+    inputs: { javaVersion: "21" }
+    expect:
+      fileContains: { Dockerfile: "FROM eclipse-temurin:21-jre" }
+      syntaxValid: true
+  - name: Java 25 and custom port
+    inputs: { javaVersion: "25", containerPort: 9090 }
+    expect:
+      fileContains: { Dockerfile: "EXPOSE 9090" }

@@ -1,0 +1,43 @@
+id: full-stack-compose
+name: "Full stack (Spring + React) with Compose"
+description: Spring backend + React frontend (+ optional Postgres / Redis) started together with docker compose
+steps:
+  - name: Build backend jar
+    template: maven-build
+    version: "1"
+    inputs: { skipTests: true, goals: "clean package" }
+    vars: { projectDir: "{{vars.projectDir}}/{{vars.backendFolder}}" }
+  - name: Backend Dockerfile
+    template: spring-dockerfile
+    version: "1"
+    vars: { projectDir: "{{vars.projectDir}}/{{vars.backendFolder}}" }
+  - name: Build frontend
+    template: npm-build
+    version: "1"
+    vars: { projectDir: "{{vars.projectDir}}/{{vars.frontendFolder}}" }
+  - name: Frontend nginx.conf (proxies /api)
+    template: nginx-conf
+    version: "1"
+    inputs: { apiProxy: true, apiUpstream: "http://backend:8080" }
+    vars: { projectDir: "{{vars.projectDir}}/{{vars.frontendFolder}}" }
+  - name: Frontend Dockerfile
+    template: react-dockerfile
+    version: "1"
+    vars: { projectDir: "{{vars.projectDir}}/{{vars.frontendFolder}}" }
+  - name: Write docker-compose.yml
+    template: compose-file
+    version: "1"
+    inputs:
+      backendPath: "./{{vars.backendFolder}}"
+      frontendPath: "./{{vars.frontendFolder}}"
+      backendPort: "{{vars.backendPort}}"
+      frontendPort: "{{vars.port}}"
+      postgres: "{{vars.postgres}}"
+      redis: "{{vars.redis}}"
+  - name: Compose up
+    template: compose-up
+    version: "1"
+  - name: Check frontend
+    template: http-health-check
+    version: "1"
+    inputs: { path: /, expectedStatus: "200" }

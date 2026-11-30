@@ -1,0 +1,23 @@
+name: gradle-build
+engine: command@1
+description: "Compiles the Java project with Gradle and packages it into a jar."
+category: Build
+inputs:
+  - name: tasks
+    type: STRING
+    defaultValue: clean build
+    required: true
+    description: Gradle tasks to run
+  - name: skipTests
+    type: BOOLEAN
+    defaultValue: true
+    required: false
+    description: Skip the test task
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  script: |
+    if [ -x ./gradlew ]; then GRADLE=./gradlew; else GRADLE=gradle; fi
+    $GRADLE {{tasks}}{{#skipTests}} -x test{{/skipTests}}
+  timeoutSeconds: 1800
+  successExitCodes: [0]

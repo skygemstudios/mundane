@@ -1,0 +1,31 @@
+id: react-to-docker
+name: "React → Docker"
+description: Build a React app, serve it with nginx in a container and check it answers
+steps:
+  - name: Build app
+    template: npm-build
+    version: "1"
+    inputs: { packageManager: "{{vars.packageManager}}" }
+  - name: Write .dockerignore
+    template: dockerignore
+    version: "1"
+    inputs: { java: false, node: true }
+  - name: Write nginx.conf
+    template: nginx-conf
+    version: "1"
+    inputs: { apiProxy: false }
+  - name: Write Dockerfile
+    template: react-dockerfile
+    version: "1"
+    inputs: { distDir: "{{vars.distDir}}" }
+  - name: Build image
+    template: docker-build
+    version: "1"
+  - name: Run container
+    template: docker-run
+    version: "1"
+    inputs: { containerPort: 80 }
+  - name: Check it answers
+    template: http-health-check
+    version: "1"
+    inputs: { path: /, expectedStatus: "200" }

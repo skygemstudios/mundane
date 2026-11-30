@@ -1,0 +1,157 @@
+name: compose-file
+engine: file@1
+description: "Writes a docker-compose.yml that starts the backend, the frontend and any databases together."
+category: Compose
+inputs:
+  - name: backendPath
+    type: STRING
+    defaultValue: ./backend
+    required: true
+    description: Backend folder (with its Dockerfile), relative to the compose file
+  - name: frontendPath
+    type: STRING
+    defaultValue: ./frontend
+    required: true
+    description: Frontend folder (with its Dockerfile), relative to the compose file
+  - name: backendPort
+    type: PORT
+    defaultValue: 8080
+    required: true
+    description: Host port of the backend
+  - name: frontendPort
+    type: PORT
+    defaultValue: 3000
+    required: true
+    description: Host port of the frontend
+  - { name: postgres, type: BOOLEAN, defaultValue: false, required: false, description: "PostgreSQL 17" }
+  - { name: mysql, type: BOOLEAN, defaultValue: false, required: false, description: "MySQL 8.4" }
+  - { name: mongo, type: BOOLEAN, defaultValue: false, required: false, description: "MongoDB 8" }
+  - { name: redis, type: BOOLEAN, defaultValue: false, required: false, description: "Redis 7" }
+  - { name: rabbitmq, type: BOOLEAN, defaultValue: false, required: false, description: "RabbitMQ 4 with management UI" }
+  - { name: kafka, type: BOOLEAN, defaultValue: false, required: false, description: "Apache Kafka (KRaft, single node)" }
+body:
+  path: "{{vars.projectDir}}/docker-compose.yml"
+  format: compose
+  overwrite: true
+  backup: true
+  content: |
+    name: {{vars.appName}}
+
+    services:
+      backend:
+        build: {{backendPath}}
+        image: {{vars.appName}}-backend:latest
+        restart: on-failure
+        ports:
+          - "{{backendPort}}:8080"
+        environment:
+          SERVER_PORT: "8080"
+    {{#postgres}}
+          SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/app
+          SPRING_DATASOURCE_USERNAME: app
+          SPRING_DATASOURCE_PASSWORD: app
+    {{/postgres}}
+    {{#mysql}}
+          SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/app
+          SPRING_DATASOURCE_USERNAME: app
+          SPRING_DATASOURCE_PASSWORD: app
+    {{/mysql}}
+    {{#mongo}}
+          SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/app
+    {{/mongo}}
+    {{#redis}}
+          SPRING_DATA_REDIS_HOST: redis
+    {{/redis}}
+    {{#rabbitmq}}
+          SPRING_RABBITMQ_HOST: rabbitmq
+    {{/rabbitmq}}
+    {{#kafka}}
+          SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    {{/kafka}}
+
+      frontend:
+        build: {{frontendPath}}
+        image: {{vars.appName}}-frontend:latest
+        restart: unless-stopped
+        ports:
+          - "{{frontendPort}}:80"
+        depends_on:
+          - backend
+    {{#postgres}}
+
+      postgres:
+        image: postgres:17-alpine
+        environment:
+          POSTGRES_DB: app
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        volumes:
+          - ./.data/postgres:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U app"]
+          interval: 5s
+          retries: 10
+    {{/postgres}}
+    {{#mysql}}
+
+      mysql:
+        image: mysql:8.4
+        environment:
+          MYSQL_DATABASE: app
+          MYSQL_USER: app
+          MYSQL_PASSWORD: app
+          MYSQL_ROOT_PASSWORD: root
+        volumes:
+          - ./.data/mysql:/var/lib/mysql
+    {{/mysql}}
+    {{#mongo}}
+
+      mongo:
+        image: mongo:8
+        volumes:
+          - ./.data/mongo:/data/db
+    {{/mongo}}
+    {{#redis}}
+
+      redis:
+        image: redis:7-alpine
+    {{/redis}}
+    {{#rabbitmq}}
+
+      rabbitmq:
+        image: rabbitmq:4-management
+        ports:
+          - "15672:15672"
+    {{/rabbitmq}}
+    {{#kafka}}
+
+      kafka:
+        image: apache/kafka:3.9.0
+        environment:
+          KAFKA_NODE_ID: 1
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+          KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    {{/kafka}}
+tests:
+  - name: Backend + frontend only
+    vars: { appName: demo }
+    expect:
+      fileContains: { docker-compose.yml: "demo-backend:latest" }
+      syntaxValid: true
+  - name: With Postgres and Redis
+    vars: { appName: demo }
+    inputs: { postgres: true, redis: true }
+    expect:
+      fileContains: { docker-compose.yml: "SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/app" }
+      syntaxValid: true
+  - name: Every add-on
+    vars: { appName: demo }
+    inputs: { mongo: true, redis: true, rabbitmq: true, kafka: true, mysql: true }
+    expect:
+      fileContains: { docker-compose.yml: "KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092" }
+      syntaxValid: true

@@ -1,0 +1,17 @@
+name: docker-run
+engine: docker-run@1
+description: "Starts the image as a container on your port, replacing an older container with the same name."
+category: Docker
+inputs:
+  - name: containerPort
+    type: PORT
+    defaultValue: 8080
+    required: true
+    description: Port the app listens on inside the container (nginx - 80)
+body:
+  image: "{{vars.appName}}:latest"
+  name: "{{vars.appName}}"
+  ports: ["{{vars.port}}:{{containerPort}}"]
+  restart: unless-stopped
+  replaceExisting: true
+  verifySeconds: 5

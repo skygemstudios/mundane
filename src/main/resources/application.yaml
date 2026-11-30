@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: mundane
+  jackson:
+    deserialization:
+      fail-on-null-for-primitives: false
+
+server:
+  port: 7070
+  address: 127.0.0.1
+
+mundane:
+  data-dir: ${user.home}/.easy-docker

@@ -1,0 +1,55 @@
+name: nginx-conf
+engine: file@1
+description: "Writes the web server settings for a React app, optionally passing /api calls on to the backend."
+category: Dockerfile
+inputs:
+  - name: apiProxy
+    type: BOOLEAN
+    defaultValue: false
+    required: false
+    description: Forward /api/ requests to the backend (no CORS needed)
+  - name: apiUpstream
+    type: STRING
+    defaultValue: http://backend:8080
+    required: false
+    description: Backend address as seen from the nginx container
+body:
+  path: "{{vars.projectDir}}/nginx.conf"
+  format: nginx
+  overwrite: true
+  backup: true
+  content: |
+    server {
+        listen 80;
+        server_name _;
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+    {{#apiProxy}}
+
+        location /api/ {
+            proxy_pass {{apiUpstream}};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+    {{/apiProxy}}
+
+        location ~* \.(js|css|png|jpg|jpeg|gif|svg|ico|woff2?)$ {
+            expires 7d;
+            add_header Cache-Control "public";
+        }
+    }
+tests:
+  - name: SPA only
+    expect:
+      fileContains: { nginx.conf: "try_files $uri $uri/ /index.html;" }
+      syntaxValid: true
+  - name: With API proxy
+    inputs: { apiProxy: true, apiUpstream: "http://api:9000" }
+    expect:
+      fileContains: { nginx.conf: "proxy_pass http://api:9000;" }
+      syntaxValid: true

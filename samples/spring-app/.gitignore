@@ -1,0 +1,7 @@
+target/
+# written by Mundane pipelines
+Dockerfile
+Dockerfile.bak
+.dockerignore
+.dockerignore.bak
+.mundane/

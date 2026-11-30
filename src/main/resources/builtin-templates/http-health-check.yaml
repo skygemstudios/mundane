@@ -1,0 +1,35 @@
+name: http-health-check
+engine: check@1
+description: "Waits until the app answers on its port, to confirm it really is up."
+category: Check
+inputs:
+  - name: path
+    type: STRING
+    defaultValue: /
+    required: true
+    description: Path to call, e.g. /actuator/health
+  - name: expectedStatus
+    type: STRING
+    defaultValue: "200"
+    required: true
+    description: Comma separated HTTP codes, or 'any'
+    pattern: "^(any|[1-5][0-9][0-9](,[1-5][0-9][0-9])*)$"
+  - name: retries
+    type: NUMBER
+    defaultValue: 30
+    required: true
+    description: Attempts before giving up (2 seconds apart)
+body:
+  kind: http
+  url: "http://localhost:{{vars.port}}{{path}}"
+  expectedStatus: "{{expectedStatus}}"
+  retries: "{{retries}}"
+  delaySeconds: 2
+  requestTimeoutSeconds: 5
+tests:
+  - name: Fails when nothing listens
+    vars: { port: "1" }
+    inputs: { expectedStatus: "200", retries: 2 }
+    expect:
+      status: FAILED
+      logContains: ["Attempt 1/"]

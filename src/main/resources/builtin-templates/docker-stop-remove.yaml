@@ -1,0 +1,12 @@
+name: docker-stop-remove
+engine: command@1
+description: "Stops and removes the app's container."
+category: Docker
+inputs: []
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  script: |
+    docker rm -f {{vars.appName}} 2>/dev/null || true
+    echo "Container {{vars.appName}} removed"
+  timeoutSeconds: 120

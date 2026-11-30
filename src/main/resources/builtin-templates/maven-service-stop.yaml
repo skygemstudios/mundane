@@ -1,0 +1,95 @@
+name: maven-service-stop
+engine: command@1
+description: "Stops the Java app running on a port, and the Maven process that started it."
+category: Run
+inputs:
+  - name: port
+    type: PORT
+    defaultValue: 8080
+    required: true
+    description: Port the service listens on - use {{vars.port}} in a pipeline
+  - name: onlyJava
+    type: BOOLEAN
+    defaultValue: true
+    required: false
+    description: Refuse to stop the process when it is not a Java process
+  - name: graceSeconds
+    type: NUMBER
+    defaultValue: 20
+    required: true
+    description: Seconds to wait for a graceful shutdown before forcing it
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  timeoutSeconds: 300
+  script: |
+    PORT={{port}}
+    GRACE={{graceSeconds}}
+
+    listeners() { lsof -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true; }
+
+    PIDS=$(listeners)
+    if [ -z "$PIDS" ]; then
+      echo "Nothing is listening on port $PORT - nothing to stop"
+      exit 0
+    fi
+
+    # never stop Mundane itself or the processes running this step
+    ANCESTORS=" $$ "
+    P=$$
+    while [ "$P" -gt 1 ] 2>/dev/null; do
+      P=$(ps -o ppid= -p "$P" | tr -d ' ')
+      [ -n "$P" ] || break
+      ANCESTORS="$ANCESTORS$P "
+    done
+
+    TARGETS=""
+    for PID in $PIDS; do
+      CMD=$(ps -o command= -p "$PID" 2>/dev/null || true)
+      SHORT="$CMD"
+      if [ ${#CMD} -gt 160 ]; then SHORT="${CMD:0:70} … ${CMD: -80}"; fi
+      echo "Port $PORT is held by pid $PID: $SHORT"
+      case "$ANCESTORS" in *" $PID "*)
+        echo "pid $PID is Mundane itself (or runs this step) - refusing to stop it" >&2
+        exit 1;;
+      esac
+      if [ "{{onlyJava}}" = "true" ] && ! echo "$CMD" | grep -qi "java"; then
+        echo "pid $PID is not a Java process - not stopping it (set onlyJava to false to force)" >&2
+        exit 1
+      fi
+      TARGETS="$TARGETS $PID"
+      PARENT=$(ps -o ppid= -p "$PID" | tr -d ' ')
+      PARENT_CMD=$(ps -o command= -p "$PARENT" 2>/dev/null || true)
+      if echo "$PARENT_CMD" | grep -qE "plexus-classworlds|org\.codehaus\.plexus|maven"; then
+        case "$ANCESTORS" in *" $PARENT "*) ;; *)
+          echo "It was started by Maven (pid $PARENT) - stopping Maven too"
+          TARGETS="$TARGETS $PARENT";;
+        esac
+      fi
+    done
+
+    echo "Stopping:$TARGETS"
+    kill $TARGETS 2>/dev/null || true
+
+    for i in $(seq 1 "$GRACE"); do
+      if [ -z "$(listeners)" ]; then
+        echo "Port $PORT is free - service stopped after ${i}s"
+        exit 0
+      fi
+      sleep 1
+    done
+
+    echo "Still running after ${GRACE}s - forcing (kill -9)"
+    kill -9 $TARGETS 2>/dev/null || true
+    sleep 1
+    if [ -n "$(listeners)" ]; then
+      echo "Port $PORT is still in use by pid $(listeners)" >&2
+      exit 1
+    fi
+    echo "Port $PORT is free"
+tests:
+  - name: Nothing to stop
+    inputs: { port: 18097 }
+    expect:
+      status: SUCCEEDED
+      logContains: ["Nothing is listening on port 18097"]

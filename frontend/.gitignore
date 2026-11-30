@@ -1,0 +1,7 @@
+node_modules
+dist
+*.tsbuildinfo
+# generated when Mundane deploys this frontend
+Dockerfile
+.dockerignore
+nginx.conf

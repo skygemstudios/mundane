@@ -1,0 +1,71 @@
+id: fullstack-to-docker
+name: "Spring + React → Docker"
+description: "Builds the Spring Boot jar with mvn clean install, writes Dockerfiles for the backend and the React frontend, and runs both in Docker on your ports"
+steps:
+  - name: Build backend jar
+    template: maven-build
+    version: "1"
+    inputs: { goals: "clean install", skipTests: true }
+    vars: { projectDir: "{{vars.backendDir}}" }
+  - name: Pick the jar
+    template: prepare-jar
+    version: "1"
+    inputs: { jar: "{{vars.backendJarPath}}" }
+    vars: { projectDir: "{{vars.backendDir}}" }
+  - name: Backend .dockerignore
+    template: dockerignore
+    version: "1"
+    inputs: { java: true, node: false }
+    vars: { projectDir: "{{vars.backendDir}}" }
+  - name: Backend Dockerfile
+    template: spring-dockerfile
+    version: "1"
+    inputs: { jarPath: ".mundane/docker/app.jar", javaVersion: "{{vars.javaVersion}}", containerPort: "{{vars.containerPort}}" }
+    vars: { projectDir: "{{vars.backendDir}}" }
+  - name: Build backend image
+    template: docker-build
+    version: "1"
+    vars: { projectDir: "{{vars.backendDir}}", appName: "{{vars.backendContainer}}" }
+  - name: Run backend container
+    template: docker-run
+    version: "1"
+    inputs: { containerPort: "{{vars.containerPort}}" }
+    vars: { appName: "{{vars.backendContainer}}", port: "{{vars.backendPort}}" }
+  - name: Check backend answers
+    template: http-health-check
+    version: "1"
+    inputs: { path: /, expectedStatus: "200,401,403,404" }
+    vars: { port: "{{vars.backendPort}}" }
+  - name: Build frontend
+    template: npm-build
+    version: "1"
+    vars: { projectDir: "{{vars.frontendDir}}" }
+  - name: Frontend nginx config
+    template: nginx-conf
+    version: "1"
+    inputs: { apiProxy: true, apiUpstream: "http://host.docker.internal:{{vars.backendPort}}" }
+    vars: { projectDir: "{{vars.frontendDir}}" }
+  - name: Frontend .dockerignore
+    template: dockerignore
+    version: "1"
+    inputs: { java: false, node: true }
+    vars: { projectDir: "{{vars.frontendDir}}" }
+  - name: Frontend Dockerfile
+    template: react-dockerfile
+    version: "1"
+    inputs: { distDir: dist }
+    vars: { projectDir: "{{vars.frontendDir}}" }
+  - name: Build frontend image
+    template: docker-build
+    version: "1"
+    vars: { projectDir: "{{vars.frontendDir}}", appName: "{{vars.frontendContainer}}" }
+  - name: Run frontend container
+    template: docker-run
+    version: "1"
+    inputs: { containerPort: 80 }
+    vars: { appName: "{{vars.frontendContainer}}", port: "{{vars.frontendPort}}" }
+  - name: Check frontend answers
+    template: http-health-check
+    version: "1"
+    inputs: { path: /, expectedStatus: "200" }
+    vars: { port: "{{vars.frontendPort}}" }

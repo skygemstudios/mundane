@@ -1,0 +1,16 @@
+id: spring-run-local
+name: "Spring Boot – run locally"
+description: Build a Spring Boot (Maven) app and run it as a local service on the chosen port
+steps:
+  - name: Build jar
+    template: maven-build
+    version: "1"
+    inputs: { skipTests: true, goals: "clean package" }
+  - name: Start service
+    template: java-service-start
+    version: "1"
+    inputs: { port: "{{vars.port}}" }
+  - name: Check it answers
+    template: http-health-check
+    version: "1"
+    inputs: { path: /, expectedStatus: "200,401,403,404" }

@@ -1,0 +1,17 @@
+name: spring-buildpacks-image
+engine: command@1
+description: "Builds a Docker image of a Spring Boot app without a Dockerfile, using Spring Boot's own image builder."
+category: Docker
+inputs:
+  - name: skipTests
+    type: BOOLEAN
+    defaultValue: true
+    required: false
+    description: Skip tests while packaging
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  script: |
+    if [ -x ./mvnw ]; then MVN=./mvnw; else MVN=mvn; fi
+    $MVN -B spring-boot:build-image -DskipTests={{skipTests}} -Dspring-boot.build-image.imageName={{vars.appName}}:latest
+  timeoutSeconds: 3600

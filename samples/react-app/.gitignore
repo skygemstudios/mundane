@@ -1,0 +1,9 @@
+node_modules/
+dist/
+# written by Mundane pipelines
+Dockerfile
+Dockerfile.bak
+.dockerignore
+.dockerignore.bak
+nginx.conf
+nginx.conf.bak

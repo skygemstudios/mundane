@@ -1,0 +1,23 @@
+name: maven-build
+engine: command@1
+description: "Compiles the Java project with Maven and packages it into a jar (uses ./mvnw when the project has it)."
+category: Build
+inputs:
+  - name: skipTests
+    type: BOOLEAN
+    defaultValue: true
+    required: false
+    description: Skip unit tests
+  - name: goals
+    type: STRING
+    defaultValue: clean install
+    required: true
+    description: Maven goals to run
+body:
+  shell: bash
+  workingDir: "{{vars.projectDir}}"
+  script: |
+    if [ -x ./mvnw ]; then MVN=./mvnw; else MVN=mvn; fi
+    $MVN -B {{goals}} -DskipTests={{skipTests}}
+  timeoutSeconds: 1800
+  successExitCodes: [0]
