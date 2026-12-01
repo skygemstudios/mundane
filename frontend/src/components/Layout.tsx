@@ -22,9 +22,7 @@ export function Layout() {
     <div className="flex h-full">
       <aside className="flex w-72 shrink-0 flex-col border-r border-line bg-surface">
         <div className="flex items-center gap-3 px-6 py-5">
-          <div className="grid size-9 place-items-center rounded-lg bg-accent text-accent-fg shadow-sm">
-            <MundaneLogo className="size-6" />
-          </div>
+          <MundaneLogo className="size-8 shrink-0" title="Mundane" />
           <div className="text-base font-semibold tracking-tight">Mundane</div>
           <span
             title={health.data ? `Backend connected · ${health.data.version}` : 'Backend offline'}

@@ -8,6 +8,9 @@
   --muted: #6a6d7c;
   --line: #e3e5ea;
   --accent: #4f46e5;
+  /* logo colours (the wave's gradient) - themes override these */
+  --logo-accent: var(--accent);
+  --logo-accent-2: #06b6d4;
   --accent-fg: #ffffff;
   --accent-soft: #eef0ff;
   --success: #15803d;
@@ -32,6 +35,7 @@
     --muted: #9095a6;
     --line: #252935;
     --accent: #8b8cf8;
+    --logo-accent-2: #22d3ee;
     --accent-fg: #0b0c10;
     --accent-soft: #1f1f3d;
     --success: #4ade80;
